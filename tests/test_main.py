@@ -3,14 +3,10 @@ import string
 import zipfile
 from unittest.mock import MagicMock, patch
 
-from hypothesis import HealthCheck, given, settings, strategies
+from hypothesis import given, strategies
 
 from unpacker.main.main import Unpacker
 from unpacker.models import Path
-
-disable_function_scoped_fixture_check = settings(
-    suppress_health_check=(HealthCheck.function_scoped_fixture,),
-)
 
 
 def test_main(folder: Path) -> None:
@@ -19,7 +15,6 @@ def test_main(folder: Path) -> None:
 
 
 @patch("cli.run")
-@disable_function_scoped_fixture_check
 @given(name=strategies.text(alphabet=string.ascii_letters))
 def test_remove_duplicates(_: MagicMock, folder: Path, name: str) -> None:  # noqa: PT019
     create_duplicates(folder, name)
@@ -35,7 +30,6 @@ def create_duplicates(folder: Path, name: str) -> None:
         duplicate_path.touch()
 
 
-@disable_function_scoped_fixture_check
 @given(
     content=strategies.binary(),
     name=strategies.text(alphabet=string.ascii_letters, min_size=1),
@@ -62,7 +56,6 @@ def create_zipped_content(name: str, content: bytes) -> bytes:
     return file_object.getvalue()
 
 
-@disable_function_scoped_fixture_check
 @given(name=strategies.text(alphabet=string.ascii_letters, min_size=1))
 def test_pdf_conversion(folder: Path, name: str) -> None:
     path = folder / name
