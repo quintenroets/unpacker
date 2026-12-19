@@ -4,26 +4,10 @@ import sys
 import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from functools import cached_property
 
 import cli
 
 from unpacker.models import Path
-
-
-@dataclass
-class DuplicatedPaths:
-    path: Path
-    paths: list[Path] = field(default_factory=list)
-
-    @cached_property
-    def sorted_paths(self) -> list[Path]:
-        return sorted(self.paths, key=lambda path: -path.mtime)
-
-    def remove_duplicates(self) -> None:
-        self.sorted_paths[0].rename(self.path)
-        for path in self.sorted_paths[1:]:
-            cli.run("gio trash", path)
 
 
 @dataclass
@@ -70,18 +54,12 @@ class Unpacker:
                 unpack_action.check(path)
 
     def remove_duplicate_files(self) -> None:
-        paths_per_clean_path = self.calculate_paths_per_clean_path()
-        for duplicated_paths in paths_per_clean_path.values():
-            duplicated_paths.remove_duplicates()
-
-    def calculate_paths_per_clean_path(self) -> dict[Path, DuplicatedPaths]:
-        paths_per_clean_path = {}
-        for path in self.generate_files():
-            clean_path = path.with_clean_name
-            if clean_path not in paths_per_clean_path:
-                paths_per_clean_path[clean_path] = DuplicatedPaths(path.with_clean_name)
-            paths_per_clean_path[clean_path].paths.append(path)
-        return paths_per_clean_path
+        files = sorted(self.generate_files(), key=lambda path: path.mtime)
+        cleaned_name_to_newest = {path.with_clean_name: path for path in files}
+        for cleaned_name, newest in cleaned_name_to_newest.items():
+            newest.rename(cleaned_name)
+        for path in set(files) - set(cleaned_name_to_newest.values()):
+            cli.run("gio trash", path)
 
     def generate_files(self) -> Iterator[Path]:
         for path in self.folder.iterdir():
