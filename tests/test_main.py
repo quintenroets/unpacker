@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from hypothesis import given, strategies
 
-from unpacker.main.main import Unpacker, find_unused
+from unpacker.main.main import find_unused, unpack
 from unpacker.models import Path
 
 
@@ -12,8 +12,7 @@ from unpacker.models import Path
 @given(name=strategies.text(alphabet=string.ascii_letters))
 def test_remove_duplicates(_: MagicMock, directory: Path, name: str) -> None:  # noqa: PT019
     create_duplicates(directory, name)
-    unpacker = Unpacker(directory)
-    unpacker.run()
+    unpack(directory)
 
 
 def create_duplicates(directory: Path, name: str) -> None:
@@ -29,7 +28,7 @@ def test_recursive_unpack(directory: Path, disk_directory: Path) -> None:
     path.text = ""
     shutil.make_archive(str(path.parent), "gztar", directory, "a")
     shutil.make_archive(str(disk_directory / "a.tar.gz"), "zip", directory, "a.tar.gz")
-    Unpacker(disk_directory).run()
+    unpack(disk_directory)
     assert list(disk_directory.iterdir()) == [disk_directory / "a"]
     assert (disk_directory / "a" / "b.txt").exists()
 
@@ -37,5 +36,5 @@ def test_recursive_unpack(directory: Path, disk_directory: Path) -> None:
 def test_pdf_conversion(directory: Path) -> None:
     (directory / "a.docx").touch()
     with patch("cli.run", autospec=True) as mock_run:
-        Unpacker(directory).run()
+        unpack(directory)
     mock_run.assert_called_once()
