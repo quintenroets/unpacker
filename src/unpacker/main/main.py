@@ -1,31 +1,14 @@
+import contextlib
 import itertools
 import shutil
 import sys
 import tempfile
-from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import cache
 
 import cli
 
 from unpacker.models import Path
-
-
-@dataclass
-class UnpackAction:
-    command: str
-    suffices: list[str]
-
-    def run(self, path: Path) -> None:
-        new_parent = path.parent / path.stem
-        new_parent.mkdir(parents=True, exist_ok=True)
-        new_path = new_parent / path.name
-        path = path.rename(new_path)
-        cli.run(self.command, path, cwd=new_parent)
-        path.unlink()
-
-    def check(self, path: Path) -> None:
-        if path.suffix in self.suffices:
-            self.run(path)
 
 
 def extract_path() -> Path:
@@ -40,31 +23,19 @@ class Unpacker:
         """
         Clean up working directory.
         """
-        self.unpack_files()
+        register_unpack_formats()
+        for path in self.folder.iterdir():
+            unpack_if_archive(path)
         self.remove_duplicate_files()
 
-    def unpack_files(self) -> None:
-        unpack_actions = [
-            UnpackAction("7za e", [".7z"]),
-            UnpackAction("unoconv -f pdf", [".pptx", ".docx"]),
-        ]
-        for path in self.generate_files():
-            unpack_if_archive(path)
-            for unpack_action in unpack_actions:
-                unpack_action.check(path)
-
     def remove_duplicate_files(self) -> None:
-        files = sorted(self.generate_files(), key=lambda path: path.mtime)
-        cleaned_name_to_newest = {path.with_clean_name: path for path in files}
-        for cleaned_name, newest in cleaned_name_to_newest.items():
-            newest.rename(cleaned_name)
+        files = [path for path in self.folder.iterdir() if path.is_file()]
+        oldest_first = sorted(files, key=lambda path: path.mtime)
+        cleaned_name_to_newest = {path.with_clean_name: path for path in oldest_first}
         for path in set(files) - set(cleaned_name_to_newest.values()):
             cli.run("gio trash", path)
-
-    def generate_files(self) -> Iterator[Path]:
-        for path in self.folder.iterdir():
-            if path.is_file():
-                yield path
+        for cleaned_name, newest in cleaned_name_to_newest.items():
+            newest.rename(cleaned_name)
 
 
 def unpack_if_archive(path: Path) -> None:
@@ -93,3 +64,16 @@ def unpack_if_archive(path: Path) -> None:
 def find_unused(path: Path) -> Path:
     numbered = (path.with_stem(f"{path.stem} ({n})") for n in itertools.count(1))
     return next(item for item in itertools.chain([path], numbered) if not item.exists())
+
+
+@cache
+def register_unpack_formats() -> None:
+    shutil.register_unpack_format("office", [".docx", ".pptx"], convert_to_pdf)
+    with contextlib.suppress(ImportError):
+        from py7zr import unpack_7zarchive  # noqa: PLC0415
+
+        shutil.register_unpack_format("7zip", [".7z"], unpack_7zarchive)
+
+
+def convert_to_pdf(document: str, directory: str) -> None:
+    cli.run("unoconv -f pdf", f"-o{directory}", document)
