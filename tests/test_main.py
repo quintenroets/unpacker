@@ -1,17 +1,11 @@
-import io
+import shutil
 import string
-import zipfile
 from unittest.mock import MagicMock, patch
 
 from hypothesis import given, strategies
 
-from unpacker.main.main import Unpacker
+from unpacker.main.main import Unpacker, find_unused
 from unpacker.models import Path
-
-
-def test_main(folder: Path) -> None:
-    unpacker = Unpacker(folder)
-    unpacker.run()
 
 
 @patch("cli.run")
@@ -26,34 +20,18 @@ def create_duplicates(folder: Path, name: str) -> None:
     path = folder / name
     path.touch()
     for _ in range(2):
-        duplicate_path = path.with_nonexistent_name()
+        duplicate_path = find_unused(path)
         duplicate_path.touch()
 
 
-@given(
-    content=strategies.binary(),
-    name=strategies.text(alphabet=string.ascii_letters, min_size=1),
-)
-def test_unpack_archive(folder_on_disk: Path, name: str, content: bytes) -> None:
-    create_zipfile(folder_on_disk, name, content)
-    unpacker = Unpacker(folder_on_disk)
-    unpacker.run()
-
-
-def create_zipfile(folder: Path, name: str, content: bytes) -> None:
-    content = create_zipped_content(name, content)
-    path = folder / name
-    path = path.with_suffix(".zip")
-    path.byte_content = content
-
-
-def create_zipped_content(name: str, content: bytes) -> bytes:
-    file_object = io.BytesIO()
-    zip_object = zipfile.ZipFile(file_object, "w")
-    with zip_object:
-        zip_object.writestr(name, content)
-    file_object.seek(0)
-    return file_object.getvalue()
+def test_recursive_unpack(folder: Path, folder_on_disk: Path) -> None:
+    path = folder / "a" / "b.txt"
+    path.text = ""
+    shutil.make_archive(str(path.parent), "gztar", folder, "a")
+    shutil.make_archive(str(folder_on_disk / "a.tar.gz"), "zip", folder, "a.tar.gz")
+    Unpacker(folder_on_disk).run()
+    assert list(folder_on_disk.iterdir()) == [folder_on_disk / "a"]
+    assert (folder_on_disk / "a" / "b.txt").exists()
 
 
 @given(name=strategies.text(alphabet=string.ascii_letters, min_size=1))

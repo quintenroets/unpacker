@@ -1,5 +1,7 @@
+import itertools
+import shutil
 import sys
-import typing
+import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -43,7 +45,7 @@ class UnpackAction:
 
 
 def extract_path() -> Path:
-    return Path.cwd() if sys.stdin.isatty() else typing.cast("Path", Path.docs)
+    return Path.cwd() if sys.stdin.isatty() else Path.docs
 
 
 @dataclass
@@ -63,7 +65,7 @@ class Unpacker:
             UnpackAction("unoconv -f pdf", [".pptx", ".docx"]),
         ]
         for path in self.generate_files():
-            path.unpack_if_archive()
+            unpack_if_archive(path)
             for unpack_action in unpack_actions:
                 unpack_action.check(path)
 
@@ -85,3 +87,31 @@ class Unpacker:
         for path in self.folder.iterdir():
             if path.is_file():
                 yield path
+
+
+def unpack_if_archive(path: Path) -> None:
+    names = (
+        path.name.removesuffix(suffix)
+        for _, suffixes, _ in shutil.get_unpack_formats()
+        for suffix in suffixes
+        if path.name.endswith(suffix)
+    )
+    if path.is_file() and not path.is_symlink() and (name := next(names, None)):
+        with Path(tempfile.mkdtemp(prefix=".", dir=path.parent)) as staging:
+            extracted = staging / name
+            extracted.mkdir()
+            shutil.unpack_archive(path, extracted)
+            (extracted / "__MACOSX").rmtree(missing_ok=True)
+            wrapper = extracted / name
+            content = wrapper if list(extracted.iterdir()) == [wrapper] else extracted
+            unpacked = content.rename(find_unused(path.with_name(name)))
+        for item in reversed([unpacked, *unpacked.rglob("*")]):
+            if not item.is_symlink():
+                item.mtime = path.mtime
+            unpack_if_archive(item)
+        path.unlink()
+
+
+def find_unused(path: Path) -> Path:
+    numbered = (path.with_stem(f"{path.stem} ({n})") for n in itertools.count(1))
+    return next(item for item in itertools.chain([path], numbered) if not item.exists())
