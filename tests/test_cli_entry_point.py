@@ -1,10 +1,9 @@
-import pytest
-from package_dev_utils.tests.args import no_cli_args
+from package_dev_utils.tests.args import cli_args
 
 from unpacker import cli
+from unpacker.models import Path
 
 
-@no_cli_args
-@pytest.mark.usefixtures("_working_directory")
-def test_entry_point() -> None:
-    cli.entry_point()
+def test_entry_point(folder: Path) -> None:
+    with cli_args("--folder", folder):
+        cli.entry_point()
