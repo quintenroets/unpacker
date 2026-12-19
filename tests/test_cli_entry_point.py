@@ -4,6 +4,6 @@ from unpacker import cli
 from unpacker.models import Path
 
 
-def test_entry_point(folder: Path) -> None:
-    with cli_args("--folder", folder):
+def test_entry_point(directory: Path) -> None:
+    with cli_args("--directory", directory):
         cli.entry_point()

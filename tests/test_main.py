@@ -10,32 +10,32 @@ from unpacker.models import Path
 
 @patch("cli.run")
 @given(name=strategies.text(alphabet=string.ascii_letters))
-def test_remove_duplicates(_: MagicMock, folder: Path, name: str) -> None:  # noqa: PT019
-    create_duplicates(folder, name)
-    unpacker = Unpacker(folder)
+def test_remove_duplicates(_: MagicMock, directory: Path, name: str) -> None:  # noqa: PT019
+    create_duplicates(directory, name)
+    unpacker = Unpacker(directory)
     unpacker.run()
 
 
-def create_duplicates(folder: Path, name: str) -> None:
-    path = folder / name
+def create_duplicates(directory: Path, name: str) -> None:
+    path = directory / name
     path.touch()
     for _ in range(2):
         duplicate_path = find_unused(path)
         duplicate_path.touch()
 
 
-def test_recursive_unpack(folder: Path, folder_on_disk: Path) -> None:
-    path = folder / "a" / "b.txt"
+def test_recursive_unpack(directory: Path, disk_directory: Path) -> None:
+    path = directory / "a" / "b.txt"
     path.text = ""
-    shutil.make_archive(str(path.parent), "gztar", folder, "a")
-    shutil.make_archive(str(folder_on_disk / "a.tar.gz"), "zip", folder, "a.tar.gz")
-    Unpacker(folder_on_disk).run()
-    assert list(folder_on_disk.iterdir()) == [folder_on_disk / "a"]
-    assert (folder_on_disk / "a" / "b.txt").exists()
+    shutil.make_archive(str(path.parent), "gztar", directory, "a")
+    shutil.make_archive(str(disk_directory / "a.tar.gz"), "zip", directory, "a.tar.gz")
+    Unpacker(disk_directory).run()
+    assert list(disk_directory.iterdir()) == [disk_directory / "a"]
+    assert (disk_directory / "a" / "b.txt").exists()
 
 
-def test_pdf_conversion(folder: Path) -> None:
-    (folder / "a.docx").touch()
+def test_pdf_conversion(directory: Path) -> None:
+    (directory / "a.docx").touch()
     with patch("cli.run", autospec=True) as mock_run:
-        Unpacker(folder).run()
+        Unpacker(directory).run()
     mock_run.assert_called_once()

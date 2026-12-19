@@ -14,14 +14,14 @@ def pytest_configure() -> None:
 
 
 @pytest.fixture
-def folder_on_disk() -> Iterator[Path]:
+def disk_directory() -> Iterator[Path]:
     path = Path.tempdir(in_memory=False)
     with path:
         yield path
 
 
 @pytest.fixture
-def folder() -> Iterator[Path]:
+def directory() -> Iterator[Path]:
     path = Path.tempdir()
     with path:
         yield path
