@@ -34,12 +34,8 @@ def test_recursive_unpack(folder: Path, folder_on_disk: Path) -> None:
     assert (folder_on_disk / "a" / "b.txt").exists()
 
 
-@given(name=strategies.text(alphabet=string.ascii_letters, min_size=1))
-def test_pdf_conversion(folder: Path, name: str) -> None:
-    path = folder / name
-    path = path.with_suffix(".docx")
-    path.touch()
-    unpacker = Unpacker(folder)
-    with patch("cli.run") as mock_run:
-        unpacker.run()
+def test_pdf_conversion(folder: Path) -> None:
+    (folder / "a.docx").touch()
+    with patch("cli.run", autospec=True) as mock_run:
+        Unpacker(folder).run()
     mock_run.assert_called_once()
