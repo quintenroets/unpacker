@@ -12,19 +12,19 @@ from unpacker.models import Path
 
 @dataclass
 class Unpacker:
-    folder: Path = field(default_factory=Path)
+    directory: Path = field(default_factory=Path)
 
     def run(self) -> None:
         """
         Clean up working directory.
         """
         register_unpack_formats()
-        for path in self.folder.iterdir():
+        for path in self.directory.iterdir():
             unpack_if_archive(path)
         self.remove_duplicate_files()
 
     def remove_duplicate_files(self) -> None:
-        files = [path for path in self.folder.iterdir() if path.is_file()]
+        files = [path for path in self.directory.iterdir() if path.is_file()]
         oldest_first = sorted(files, key=lambda path: path.mtime)
         cleaned_name_to_newest = {path.with_clean_name: path for path in oldest_first}
         for path in set(files) - set(cleaned_name_to_newest.values()):
