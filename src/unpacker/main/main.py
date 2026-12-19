@@ -2,7 +2,6 @@ import contextlib
 import itertools
 import shutil
 import tempfile
-from dataclasses import dataclass, field
 from functools import cache
 
 import cli
@@ -10,27 +9,12 @@ import cli
 from unpacker.models import Path
 
 
-@dataclass
-class Unpacker:
-    directory: Path = field(default_factory=Path)
-
-    def run(self) -> None:
-        """
-        Clean up working directory.
-        """
-        register_unpack_formats()
-        for path in self.directory.iterdir():
-            unpack_if_archive(path)
-        self.remove_duplicate_files()
-
-    def remove_duplicate_files(self) -> None:
-        files = [path for path in self.directory.iterdir() if path.is_file()]
-        oldest_first = sorted(files, key=lambda path: path.mtime)
-        cleaned_name_to_newest = {path.with_clean_name: path for path in oldest_first}
-        for path in set(files) - set(cleaned_name_to_newest.values()):
-            cli.run("gio trash", path)
-        for cleaned_name, newest in cleaned_name_to_newest.items():
-            newest.rename(cleaned_name)
+def unpack(directory: Path = Path()) -> None:
+    """Unpack archives in directory."""
+    register_unpack_formats()
+    for path in directory.iterdir():
+        unpack_if_archive(path)
+    remove_duplicate_files(directory)
 
 
 def unpack_if_archive(path: Path) -> None:
@@ -59,6 +43,16 @@ def unpack_if_archive(path: Path) -> None:
 def find_unused(path: Path) -> Path:
     numbered = (path.with_stem(f"{path.stem} ({n})") for n in itertools.count(1))
     return next(item for item in itertools.chain([path], numbered) if not item.exists())
+
+
+def remove_duplicate_files(directory: Path) -> None:
+    files = (path for path in directory.iterdir() if path.is_file())
+    oldest_first = sorted(files, key=lambda path: path.mtime)
+    cleaned_name_to_newest = {path.with_clean_name: path for path in oldest_first}
+    for path in set(oldest_first) - set(cleaned_name_to_newest.values()):
+        cli.run("gio trash", path)
+    for cleaned_name, newest in cleaned_name_to_newest.items():
+        newest.rename(cleaned_name)
 
 
 @cache
