@@ -1,4 +1,3 @@
-import os
 from collections.abc import Iterator
 
 import pytest
@@ -26,11 +25,3 @@ def folder() -> Iterator[Path]:
     path = Path.tempdir()
     with path:
         yield path
-
-
-@pytest.fixture
-def _working_directory(folder: Path) -> Iterator[None]:
-    cwd = Path.cwd()
-    os.chdir(folder)
-    yield
-    os.chdir(cwd)
