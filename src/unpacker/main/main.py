@@ -1,7 +1,6 @@
 import contextlib
 import itertools
 import shutil
-import sys
 import tempfile
 from dataclasses import dataclass, field
 from functools import cache
@@ -11,13 +10,9 @@ import cli
 from unpacker.models import Path
 
 
-def extract_path() -> Path:
-    return Path.cwd() if sys.stdin.isatty() else Path.docs
-
-
 @dataclass
 class Unpacker:
-    folder: Path = field(default_factory=extract_path)
+    folder: Path = field(default_factory=Path)
 
     def run(self) -> None:
         """
