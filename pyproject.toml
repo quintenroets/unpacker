@@ -24,7 +24,7 @@ dev = [
 "Source Code" = "https://github.com/quintenroets/unpacker"
 
 [project.scripts]
-unpack = "unpacker.cli:entry_point"
+unpack = "unpacker.main:entry_point"
 
 [build-system]
 requires = ["setuptools"]
@@ -66,7 +66,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["unpacker.models.Path"]
+extend-immutable-calls = ["superpathlib.Path"]
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
