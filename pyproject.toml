@@ -1,6 +1,6 @@
 [project]
 name = "unpacker"
-version = "0.1.1"
+version = "0.2.0"
 description = "Clean up and unpack items in working directory"
 authors = [{name = "Quinten Roets", email = "qdr2104@columbia.edu"}]
 license = "MIT"
