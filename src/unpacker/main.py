@@ -5,8 +5,8 @@ import tempfile
 from functools import cache
 
 import cli
-
-from unpacker.models import Path
+from package_utils.cli import create_entry_point
+from superpathlib import Path
 
 
 def unpack(directory: Path = Path()) -> None:
@@ -46,10 +46,12 @@ def find_unused(path: Path) -> Path:
 
 
 def remove_duplicate_files(directory: Path) -> None:
-    files = (path for path in directory.iterdir() if path.is_file())
-    oldest_first = sorted(files, key=lambda path: path.mtime)
-    cleaned_name_to_newest = {path.with_clean_name: path for path in oldest_first}
-    for path in set(oldest_first) - set(cleaned_name_to_newest.values()):
+    files = {path for path in directory.iterdir() if path.is_file()}
+    cleaned_name_to_newest = {
+        path.with_stem(path.stem.split(" (")[0]): path
+        for path in sorted(files, key=lambda path: path.mtime)
+    }
+    for path in files - set(cleaned_name_to_newest.values()):
         cli.run("gio trash", path)
     for cleaned_name, newest in cleaned_name_to_newest.items():
         newest.rename(cleaned_name)
@@ -66,3 +68,6 @@ def register_unpack_formats() -> None:
 
 def convert_to_pdf(document: str, directory: str) -> None:
     cli.run("unoconv -f pdf", f"-o{directory}", document)
+
+
+entry_point = create_entry_point(unpack)

@@ -1,8 +1,18 @@
 import shutil
+from collections.abc import Iterator
 from unittest.mock import patch
 
-from unpacker.main.main import unpack
-from unpacker.models import Path
+import pytest
+from package_dev_utils.tests.args import cli_args
+from superpathlib import Path
+
+from unpacker.main import entry_point, unpack
+
+
+@pytest.fixture
+def directory() -> Iterator[Path]:
+    with Path.tempdir() as path:
+        yield path
 
 
 def test_remove_duplicates(directory: Path) -> None:
@@ -13,14 +23,15 @@ def test_remove_duplicates(directory: Path) -> None:
     run.assert_called_once()
 
 
-def test_recursive_unpack(directory: Path, disk_directory: Path) -> None:
+def test_recursive_unpack(directory: Path) -> None:
     path = directory / "a" / "b.txt"
     path.text = ""
     shutil.make_archive(str(path.parent), "gztar", directory, "a")
-    shutil.make_archive(str(disk_directory / "a.tar.gz"), "zip", directory, "a.tar.gz")
-    unpack(disk_directory)
-    assert list(disk_directory.iterdir()) == [disk_directory / "a"]
-    assert (disk_directory / "a" / "b.txt").exists()
+    with Path.tempdir(in_memory=False) as disk:
+        shutil.make_archive(str(disk / "a.tar.gz"), "zip", directory, "a.tar.gz")
+        unpack(disk)
+        assert list(disk.iterdir()) == [disk / "a"]
+        assert (disk / "a" / "b.txt").exists()
 
 
 def test_pdf_conversion(directory: Path) -> None:
@@ -28,3 +39,8 @@ def test_pdf_conversion(directory: Path) -> None:
     with patch("cli.run", autospec=True) as run:
         unpack(directory)
     run.assert_called_once()
+
+
+def test_entry_point(directory: Path) -> None:
+    with cli_args("--directory", directory):
+        entry_point()
