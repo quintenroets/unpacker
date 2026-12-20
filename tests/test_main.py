@@ -16,7 +16,7 @@ def directory() -> Iterator[Path]:
 
 
 def test_remove_duplicates(directory: Path) -> None:
-    for name in ("a.pdf", "a (1).pdf"):
+    for name in ("a.pdf", "a (1) (1).pdf", "a (final).pdf", " (1).pdf"):
         (directory / name).touch()
     with patch("cli.run", autospec=True) as run:
         unpack(directory)

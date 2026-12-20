@@ -1,5 +1,6 @@
 import contextlib
 import itertools
+import re
 import shutil
 import tempfile
 from functools import cache
@@ -48,7 +49,7 @@ def find_unused(path: Path) -> Path:
 def remove_duplicate_files(directory: Path) -> None:
     files = {path for path in directory.iterdir() if path.is_file()}
     cleaned_name_to_newest = {
-        path.with_stem(path.stem.split(" (")[0]): path
+        path.with_stem(re.sub(r"(?<=.)(?: \(\d+\))+$", "", path.stem)): path
         for path in sorted(files, key=lambda path: path.mtime)
     }
     for path in files - set(cleaned_name_to_newest.values()):
